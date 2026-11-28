@@ -1,0 +1,166 @@
+generator client { provider = "prisma-client-js" }
+datasource db { provider = "postgresql"
+  url = env("DATABASE_URL") }
+
+enum AccountType { CASH BANK SAVINGS INVESTMENT }
+enum TxType { INCOME EXPENSE TRANSFER }
+enum Cadence { WEEKLY MONTHLY YEARLY }
+
+// All money is stored as integer minor units (cents). Transaction.amount is signed.
+model User {
+  id String @id @default(cuid())
+  email String @unique
+  passwordHash String
+  name String?
+  isDemo Boolean @default(false)
+  createdAt DateTime @default(now())
+  accounts Account[]
+  categories Category[]
+  tags Tag[]
+  transactions Transaction[]
+  budgets Budget[]
+  goals Goal[]
+  subscriptions Subscription[]
+  assets Asset[]
+  liabilities Liability[]
+  recurring RecurringTransaction[]
+  notifications Notification[]
+  preference Preference?
+}
+model Account {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name String
+  type AccountType
+  currency String @default("EUR")
+  openingBalance Int @default(0)
+  color String @default("#34d399")
+  icon String @default("wallet")
+  archived Boolean @default(false)
+  transactions Transaction[]
+  recurring RecurringTransaction[]
+  @@index([userId])
+}
+model Category {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name String
+  transactions Transaction[]
+  budgets Budget[]
+  @@unique([userId, name])
+}
+model Tag {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name String
+  transactions Transaction[]
+  @@unique([userId, name])
+}
+model Transaction {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId String
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  categoryId String?
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  tags Tag[]
+  type TxType
+  amount Int
+  date DateTime
+  note String?
+  receiptPath String?
+  transferGroupId String?
+  createdAt DateTime @default(now())
+  @@index([userId, date])
+  @@index([accountId])
+  @@index([transferGroupId])
+}
+model RecurringTransaction {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId String
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  type TxType
+  amount Int
+  cadence Cadence
+  nextRun DateTime
+  note String?
+}
+model Budget {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId String
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  weekly Boolean @default(false)
+  limit Int
+  currency String @default("EUR")
+  rollover Boolean @default(false)
+  @@unique([userId, categoryId, weekly])
+}
+model Goal {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name String
+  target Int
+  currency String @default("EUR")
+  deadline DateTime?
+  contributions GoalContribution[]
+}
+model GoalContribution {
+  id String @id @default(cuid())
+  goalId String
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  amount Int
+  date DateTime @default(now())
+}
+model Subscription {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name String
+  amount Int
+  currency String @default("EUR")
+  cadence Cadence @default(MONTHLY)
+  nextDue DateTime
+  active Boolean @default(true)
+}
+model Asset {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name String
+  value Int
+  currency String @default("EUR")
+}
+model Liability {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name String
+  balance Int
+  original Int
+  currency String @default("EUR")
+}
+model Notification {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title String
+  body String
+  readAt DateTime?
+  createdAt DateTime @default(now())
+}
+model Preference {
+  id String @id @default(cuid())
+  userId String @unique
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  theme String @default("system")
+  baseCurrency String @default("EUR")
+}
